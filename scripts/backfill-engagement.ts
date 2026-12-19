@@ -2,14 +2,14 @@
  * Backfill engagement data for tweets missing it (initial population).
  * Usage: npx tsx scripts/backfill-engagement.ts
  */
+import { engagementReader, fetchEngagementBatch } from "../lib/engagement-reader";
 import { neon } from "@neondatabase/serverless";
 
 const sql = neon(process.env.DATABASE_URL!);
 const BATCH_SIZE = 100;
-const API_KEY = process.env.TWITTER_API_KEY;
 
-if (!API_KEY) {
-  console.error("Set TWITTER_API_KEY in environment");
+if (!engagementReader()) {
+  console.error("Set BLIPBIRD_API_KEY for engagement in environment");
   process.exit(1);
 }
 
@@ -55,22 +55,7 @@ async function main() {
     console.log(`[Backfill] Batch ${batchNum}/${totalBatches} (${batch.length} tweets)`);
 
     try {
-      const ids = batch.map(b => b.tweetId).join(",");
-      const response = await fetch(
-        `https://api.twitterapi.io/twitter/tweets?tweet_ids=${ids}`,
-        { headers: { "X-API-Key": API_KEY!, "Content-Type": "application/json" } }
-      );
-
-      if (!response.ok) {
-        throw new Error(`API responded ${response.status}: ${await response.text()}`);
-      }
-
-      const data = await response.json();
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      const tweetMap = new Map<string, any>();
-      for (const t of data.tweets || []) {
-        tweetMap.set(t.id, t);
-      }
+      const tweetMap = await fetchEngagementBatch(batch.map(b => b.tweetId));
 
       for (const { id, tweetId } of batch) {
         const t = tweetMap.get(tweetId);

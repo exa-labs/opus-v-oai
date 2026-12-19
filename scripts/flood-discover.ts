@@ -1,15 +1,15 @@
 /**
  * Standalone discovery script — floods Exa with diverse queries to find ~500+ NEW tweets.
- * After discovery: stores in DB, fetches engagement via TwitterAPI.io.
+ * After discovery: stores in DB, fetches engagement.
  * Usage: npx tsx scripts/flood-discover.ts
  */
 import Exa from "exa-js";
+import { engagementReader, fetchEngagementBatch } from "../lib/engagement-reader";
 import { neon } from "@neondatabase/serverless";
 import crypto from "crypto";
 
 const sql = neon(process.env.DATABASE_URL!);
 const EXA_KEY = process.env.EXA_API_KEY!;
-const TWITTER_KEY = process.env.TWITTER_API_KEY;
 
 if (!EXA_KEY) { console.error("Set EXA_API_KEY"); process.exit(1); }
 
@@ -211,8 +211,8 @@ async function main() {
   const newTweets = await sql`SELECT id, url FROM posts WHERE source_type = 'twitter' AND engagement_fetched_at IS NULL` as { id: string; url: string }[];
   console.log(`[Flood] ${newTweets.length} tweets need engagement data`);
 
-  if (TWITTER_KEY && newTweets.length > 0) {
-    console.log(`[Flood] Fetching engagement from TwitterAPI.io...`);
+  if (engagementReader() && newTweets.length > 0) {
+    console.log(`[Flood] Fetching engagement...`);
 
     let fetched = 0;
     let skipped = 0;
@@ -235,16 +235,7 @@ async function main() {
       console.log(`[Engagement] Batch ${batchNum}/${totalBatches} (${batch.length} tweets)`);
 
       try {
-        const ids = batch.map(b => b.tweetId).join(",");
-        const resp = await fetch(
-          `https://api.twitterapi.io/twitter/tweets?tweet_ids=${ids}`,
-          { headers: { "X-API-Key": TWITTER_KEY!, "Content-Type": "application/json" } }
-        );
-        if (!resp.ok) throw new Error(`API: ${resp.status}`);
-        const data = await resp.json();
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        const tweetMap = new Map<string, any>();
-        for (const t of data.tweets || []) tweetMap.set(t.id, t);
+        const tweetMap = await fetchEngagementBatch(batch.map(b => b.tweetId));
 
         for (const { id, tweetId } of batch) {
           const t = tweetMap.get(tweetId);

@@ -1,26 +1,8 @@
+import { engagementReader, fetchEngagementBatch } from "./engagement-reader";
 import type { Post } from "./types";
 import { updatePostEngagement, markEngagementFailed, updatePostImageUrl } from "./db";
 
 const BATCH_SIZE = 100;
-
-// ─── Types ───
-
-interface TwitterApiTweet {
-  id: string;
-  likeCount: number;
-  retweetCount: number;
-  replyCount: number;
-  quoteCount: number;
-  viewCount: number;
-  bookmarkCount: number;
-  media?: { media_url_https?: string; type?: string }[];
-  extendedEntities?: { media?: { media_url_https?: string; type?: string }[] };
-}
-
-interface TwitterApiResponse {
-  tweets: TwitterApiTweet[];
-  status?: string;
-}
 
 // ─── URL Parsing ───
 
@@ -39,37 +21,6 @@ export function extractTweetId(url: string): string | null {
   } catch {
     return null;
   }
-}
-
-// ─── API Call ───
-
-async function fetchEngagementBatch(
-  tweetIds: string[]
-): Promise<Map<string, TwitterApiTweet>> {
-  const apiKey = process.env.TWITTER_API_KEY;
-  if (!apiKey) throw new Error("TWITTER_API_KEY not set");
-
-  const response = await fetch(
-    `https://api.twitterapi.io/twitter/tweets?tweet_ids=${tweetIds.join(",")}`,
-    {
-      method: "GET",
-      headers: {
-        "X-API-Key": apiKey,
-        "Content-Type": "application/json",
-      },
-    }
-  );
-
-  if (!response.ok) {
-    throw new Error(`TwitterAPI.io responded ${response.status}: ${await response.text()}`);
-  }
-
-  const data: TwitterApiResponse = await response.json();
-  const map = new Map<string, TwitterApiTweet>();
-  for (const tweet of data.tweets || []) {
-    map.set(tweet.id, tweet);
-  }
-  return map;
 }
 
 // ─── Formatting ───
@@ -99,8 +50,8 @@ export async function fetchEngagement(
 ): Promise<{ fetched: number; skipped: number; failed: number }> {
   if (tweets.length === 0) return { fetched: 0, skipped: 0, failed: 0 };
 
-  if (!process.env.TWITTER_API_KEY) {
-    console.warn("[Engagement] TWITTER_API_KEY not set, skipping");
+  if (!engagementReader()) {
+    console.warn("[Engagement] No engagement API key, skipping");
     return { fetched: 0, skipped: tweets.length, failed: 0 };
   }
 

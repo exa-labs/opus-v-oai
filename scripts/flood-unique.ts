@@ -4,12 +4,12 @@
  * Usage: npx tsx scripts/flood-unique.ts
  */
 import Exa from "exa-js";
+import { engagementReader, fetchEngagementBatch } from "../lib/engagement-reader";
 import { neon } from "@neondatabase/serverless";
 import crypto from "crypto";
 
 const sql = neon(process.env.DATABASE_URL!);
 const EXA_KEY = process.env.EXA_API_KEY!;
-const TWITTER_KEY = process.env.TWITTER_API_KEY;
 
 if (!EXA_KEY) { console.error("Set EXA_API_KEY"); process.exit(1); }
 
@@ -174,7 +174,7 @@ async function main() {
   const newTweets = await sql`SELECT id, url FROM posts WHERE source_type = 'twitter' AND likes IS NULL AND engagement_fetched_at IS NULL` as { id: string; url: string }[];
   console.log(`[Flood] ${newTweets.length} tweets need engagement`);
 
-  if (TWITTER_KEY && newTweets.length > 0) {
+  if (engagementReader() && newTweets.length > 0) {
     let fetched = 0, skipped = 0;
 
     const fetchable: { id: string; tweetId: string }[] = [];
@@ -189,15 +189,8 @@ async function main() {
       const bn = Math.floor(i / 100) + 1;
       console.log(`[Engagement] Batch ${bn}/${Math.ceil(fetchable.length / 100)} (${batch.length})`);
       try {
-        const resp = await fetch(
-          `https://api.twitterapi.io/twitter/tweets?tweet_ids=${batch.map(b => b.tweetId).join(",")}`,
-          { headers: { "X-API-Key": TWITTER_KEY!, "Content-Type": "application/json" } }
-        );
-        if (!resp.ok) throw new Error(`API: ${resp.status}`);
-        const data = await resp.json();
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        const map = new Map<string, any>();
-        for (const t of data.tweets || []) map.set(t.id, t);
+        const map = await fetchEngagementBatch(batch.map(b => b.tweetId));
+
         for (const { id, tweetId } of batch) {
           const t = map.get(tweetId);
           if (t) { await sql`UPDATE posts SET likes = ${t.likeCount||0}, retweets = ${t.retweetCount||0}, replies = ${t.replyCount||0}, views = ${t.viewCount||0}, quotes = ${t.quoteCount||0}, bookmarks = ${t.bookmarkCount||0}, engagement_fetched_at = ${now} WHERE id = ${id}`; fetched++; }
