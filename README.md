@@ -9,7 +9,7 @@ Real-time sentiment analysis dashboard tracking engineer reactions to Claude Opu
 - **Search**: Exa API (content discovery + chat)
 - **AI**: OpenAI GPT-4o-mini (sentiment, clustering, bias), Gemini 2.5 Flash via OpenRouter (chat)
 - **UI**: React 19 + Tailwind CSS 4
-- **Engagement**: TwitterAPI.io (optional)
+- **Engagement**: Optional X post metrics
 
 ## Local Setup
 
@@ -27,8 +27,10 @@ OPENAI_API_KEY=sk-...
 CRON_SECRET=some-random-secret
 # Optional:
 OPEN_ROUTER_KEY=sk-or-...    # For chat (Gemini 2.5 Flash)
-TWITTER_API_KEY=...           # For engagement metrics
+BLIPBIRD_API_KEY=...         # Optional paid engagement lookups
 ```
+
+TwitterAPI.io has shut down. For engagement only, a nonblank `BLIPBIRD_API_KEY` takes precedence over the legacy `TWITTER_API_KEY`. For refreshes and backfills, each distinct ID checked in a batch costs $0.00020, even if the post is missing. Leave both unset to skip enrichment during discovery.
 
 Run the dev server:
 
