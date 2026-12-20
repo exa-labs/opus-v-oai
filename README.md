@@ -30,7 +30,7 @@ OPEN_ROUTER_KEY=sk-or-...    # For chat (Gemini 2.5 Flash)
 BLIPBIRD_API_KEY=...         # Optional paid engagement lookups
 ```
 
-TwitterAPI.io has shut down. For engagement only, a nonblank `BLIPBIRD_API_KEY` takes precedence over the legacy `TWITTER_API_KEY`. Refreshes and backfills cost $0.15 per 1,000 posts returned. Leave both unset to skip enrichment during discovery.
+TwitterAPI.io has shut down. For engagement only, a nonblank `BLIPBIRD_API_KEY` takes precedence over the legacy `TWITTER_API_KEY`. For refreshes and backfills, each distinct ID checked in a batch costs $0.00020, even if the post is missing. Leave both unset to skip enrichment during discovery.
 
 Run the dev server:
 
